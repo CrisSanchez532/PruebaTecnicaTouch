@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Administración";
+}
+
+<div class="p-4 bg-light rounded-3 border">
+    <h1 class="h3 mb-3">Panel de administración</h1>
+    <p class="text-muted mb-4">Ha iniciado sesión como <strong>Administrador</strong>.</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" asp-controller="Products" asp-action="Index">Gestionar productos</a>
+        <a class="btn btn-outline-secondary" asp-controller="Home" asp-action="Index">Ir al inicio</a>
+    </div>
+</div>

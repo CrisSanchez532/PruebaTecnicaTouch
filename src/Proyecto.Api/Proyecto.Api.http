@@ -1,0 +1,70 @@
+@Proyecto.Api_HostAddress = http://localhost:5141
+@token = reemplazar_con_jwt_tras_login
+
+### Login
+POST {{Proyecto.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "tu_password"
+}
+
+###
+
+GET {{Proyecto.Api_HostAddress}}/api/products
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+GET {{Proyecto.Api_HostAddress}}/api/products/filter?name=test&categoryId=1
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+POST {{Proyecto.Api_HostAddress}}/api/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Ejemplo",
+  "descripcion": "Desc",
+  "precio": 19.99,
+  "cantidad": 10,
+  "categoriaId": 1
+}
+
+###
+
+PUT {{Proyecto.Api_HostAddress}}/api/products/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "id": 1,
+  "nombre": "Ejemplo",
+  "descripcion": "Desc",
+  "precio": 19.99,
+  "cantidad": 10,
+  "categoriaId": 1
+}
+
+###
+
+DELETE {{Proyecto.Api_HostAddress}}/api/products/1
+Authorization: Bearer {{token}}
+
+###
+
+GET {{Proyecto.Api_HostAddress}}/api/notifications
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+GET {{Proyecto.Api_HostAddress}}/api/reports/low-stock
+Authorization: Bearer {{token}}
+
+###

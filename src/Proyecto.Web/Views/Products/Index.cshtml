@@ -1,0 +1,413 @@
+@model IReadOnlyList<Proyecto.Web.Models.ProductViewModel>
+@{
+    ViewData["Title"] = "Gestión de productos";
+    var isAdmin = ViewBag.IsAdmin as bool? ?? false;
+    var lowStockCount = Model.Count(p => p.Cantidad < 5);
+}
+
+@if (TempData["Success"] is string okMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @okMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+@if (TempData["Error"] is string errMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+@if (TempData["FormError"] is string formErr)
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        @formErr
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(ViewBag.Error as string))
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+
+<div id="lowStockAlert" class="alert alert-warning d-flex align-items-center @(lowStockCount > 0 ? "" : "d-none")" role="alert">
+    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="currentColor" class="bi bi-exclamation-triangle-fill flex-shrink-0 me-2" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+    </svg>
+    <div>
+        <strong>Stock bajo.</strong> Hay <strong id="lowStockCount">@lowStockCount</strong> producto(s) con cantidad menor a <strong>5</strong> unidades.
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h1 class="h3 mb-0">Productos</h1>
+    @if (isAdmin)
+    {
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCreate">
+            Nuevo producto
+        </button>
+    }
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <h2 class="h6 text-muted mb-3">Filtros</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="filterName" class="form-label">Nombre</label>
+                <input type="text" class="form-control" id="filterName" placeholder="Texto en el nombre" autocomplete="off" />
+            </div>
+            <div class="col-md-3">
+                <label for="filterCategoryId" class="form-label">Categoría (Id)</label>
+                <input type="number" class="form-control" id="filterCategoryId" min="1" step="1" placeholder="Todas" />
+            </div>
+            <div class="col-md-4">
+                <button type="button" class="btn btn-primary" id="btnApplyFilter" title="Aplicar filtros">
+                    <span class="spinner-border spinner-border-sm d-none" id="filterSpinner" role="status" aria-hidden="true"></span>
+                    Filtrar
+                </button>
+                <button type="button" class="btn btn-outline-secondary ms-1" id="btnClearFilters">Limpiar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="table-responsive shadow-sm rounded border">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>Nombre</th>
+                <th>Categoría</th>
+                <th class="text-end">Precio</th>
+                <th class="text-end">Cantidad</th>
+                @if (isAdmin)
+                {
+                    <th class="text-end" style="width: 9rem;">Acciones</th>
+                }
+            </tr>
+        </thead>
+        <tbody id="productsTableBody">
+            @if (Model.Count == 0)
+            {
+                <tr>
+                    <td colspan="@(isAdmin ? 5 : 4)" class="text-muted text-center py-4">No hay productos.</td>
+                </tr>
+            }
+            @foreach (var p in Model)
+            {
+                var low = p.Cantidad < 5;
+                <tr class="@(low ? "table-warning" : null)">
+                    <td>
+                        @if (low)
+                        {
+                            <span class="badge bg-warning text-dark me-1" title="Stock &lt; 5">Bajo</span>
+                        }
+                        @p.Nombre
+                    </td>
+                    <td>@(p.CategoriaNombre ?? "—")</td>
+                    <td class="text-end">@p.Precio.ToString("N2")</td>
+                    <td class="text-end fw-semibold @(low ? "text-danger" : "")">@p.Cantidad</td>
+                    @if (isAdmin)
+                    {
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-edit"
+                                    data-bs-toggle="modal" data-bs-target="#modalEdit"
+                                    data-id="@p.Id"
+                                    data-nombre="@p.Nombre"
+                                    data-descripcion="@(p.Descripcion ?? "")"
+                                    data-precio="@p.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                    data-cantidad="@p.Cantidad"
+                                    data-categoriaid="@p.CategoriaId">
+                                Editar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete"
+                                    data-bs-toggle="modal" data-bs-target="#modalDelete"
+                                    data-id="@p.Id"
+                                    data-nombre="@p.Nombre">
+                                Eliminar
+                            </button>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (isAdmin)
+{
+    <!-- Crear -->
+    <div class="modal fade" id="modalCreate" tabindex="-1" aria-labelledby="modalCreateLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Create" asp-controller="Products" method="post" novalidate class="needs-validation">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="modalCreateLabel">Nuevo producto</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label" for="createNombre">Nombre</label>
+                            <input class="form-control" id="createNombre" name="Nombre" required maxlength="150" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="createDescripcion">Descripción</label>
+                            <textarea class="form-control" id="createDescripcion" name="Descripcion" rows="2" maxlength="500"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="createPrecio">Precio</label>
+                            <input class="form-control" id="createPrecio" name="Precio" type="number" step="0.01" min="0" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="createCantidad">Cantidad</label>
+                            <input class="form-control" id="createCantidad" name="Cantidad" type="number" min="0" step="1" required />
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label" for="createCategoriaId">Id categoría</label>
+                            <input class="form-control" id="createCategoriaId" name="CategoriaId" type="number" min="1" step="1" required />
+                            <div class="form-text">Identificador de categoría existente en la base de datos.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Guardar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Editar -->
+    <div class="modal fade" id="modalEdit" tabindex="-1" aria-labelledby="modalEditLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Edit" asp-controller="Products" method="post" novalidate class="needs-validation" id="formEdit">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" id="editId" />
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-5" id="modalEditLabel">Editar producto</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label" for="editNombre">Nombre</label>
+                            <input class="form-control" id="editNombre" name="Nombre" required maxlength="150" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="editDescripcion">Descripción</label>
+                            <textarea class="form-control" id="editDescripcion" name="Descripcion" rows="2" maxlength="500"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="editPrecio">Precio</label>
+                            <input class="form-control" id="editPrecio" name="Precio" type="number" step="0.01" min="0" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="editCantidad">Cantidad</label>
+                            <input class="form-control" id="editCantidad" name="Cantidad" type="number" min="0" step="1" required />
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label" for="editCategoriaId">Id categoría</label>
+                            <input class="form-control" id="editCategoriaId" name="CategoriaId" type="number" min="1" step="1" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Actualizar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Eliminar -->
+    <div class="modal fade" id="modalDelete" tabindex="-1" aria-labelledby="modalDeleteLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Delete" asp-controller="Products" method="post" id="formDelete">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="deleteId" />
+                    <div class="modal-header border-0">
+                        <h2 class="modal-title fs-5" id="modalDeleteLabel">Confirmar eliminación</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body pt-0">
+                        <p class="mb-0">¿Desactivar el producto <strong id="deleteNombre"></strong>? Esta acción marca el producto como inactivo.</p>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger">Eliminar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            const filterUrl = '@Url.Action("FilterData", "Products")';
+            const isAdmin = @(isAdmin ? "true" : "false");
+            const tbody = document.getElementById('productsTableBody');
+            const lowStockAlert = document.getElementById('lowStockAlert');
+            const lowStockCountEl = document.getElementById('lowStockCount');
+            const filterName = document.getElementById('filterName');
+            const filterCategoryId = document.getElementById('filterCategoryId');
+            const btnApply = document.getElementById('btnApplyFilter');
+            const btnClear = document.getElementById('btnClearFilters');
+            const spinner = document.getElementById('filterSpinner');
+
+            function escapeHtml(text) {
+                if (text === null || text === undefined) return '';
+                const div = document.createElement('div');
+                div.textContent = String(text);
+                return div.innerHTML;
+            }
+
+            function escapeAttr(text) {
+                if (text === null || text === undefined) return '';
+                return String(text)
+                    .replace(/&/g, '&amp;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;')
+                    .replace(/</g, '&lt;');
+            }
+
+            function formatPrice(n) {
+                return Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+
+            function updateLowStockBanner(products) {
+                const low = products.filter(function (p) { return p.cantidad < 5; }).length;
+                if (!lowStockAlert || !lowStockCountEl) return;
+                if (low > 0) {
+                    lowStockAlert.classList.remove('d-none');
+                    lowStockCountEl.textContent = low;
+                } else {
+                    lowStockAlert.classList.add('d-none');
+                }
+            }
+
+            function renderRows(products) {
+                if (!tbody) return;
+                const emptyCols = isAdmin ? 5 : 4;
+                if (!products.length) {
+                    tbody.innerHTML = '<tr><td colspan="' + emptyCols + '" class="text-muted text-center py-4">No hay productos.</td></tr>';
+                    return;
+                }
+
+                const rows = products.map(function (p) {
+                    const low = p.cantidad < 5;
+                    const trClass = low ? ' class="table-warning"' : '';
+                    const badge = low ? '<span class="badge bg-warning text-dark me-1" title="Stock &lt; 5">Bajo</span>' : '';
+                    const qtyClass = low ? 'text-danger' : '';
+                    const cat = p.categoriaNombre != null ? escapeHtml(p.categoriaNombre) : '—';
+                    let actions = '';
+                    if (isAdmin) {
+                        const descAttr = (p.descripcion != null && p.descripcion !== '') ? escapeAttr(p.descripcion) : '';
+                        const precioInv = String(p.precio).replace(',', '.');
+                        actions = '<td class="text-end">' +
+                            '<button type="button" class="btn btn-sm btn-outline-primary btn-edit" data-bs-toggle="modal" data-bs-target="#modalEdit" ' +
+                            'data-id="' + p.id + '" data-nombre="' + escapeAttr(p.nombre) + '" data-descripcion="' + descAttr + '" ' +
+                            'data-precio="' + precioInv + '" data-cantidad="' + p.cantidad + '" data-categoriaid="' + p.categoriaId + '">Editar</button> ' +
+                            '<button type="button" class="btn btn-sm btn-outline-danger btn-delete" data-bs-toggle="modal" data-bs-target="#modalDelete" ' +
+                            'data-id="' + p.id + '" data-nombre="' + escapeAttr(p.nombre) + '">Eliminar</button></td>';
+                    }
+                    return '<tr' + trClass + '><td>' + badge + escapeHtml(p.nombre) + '</td><td>' + cat + '</td>' +
+                        '<td class="text-end">' + formatPrice(p.precio) + '</td>' +
+                        '<td class="text-end fw-semibold ' + qtyClass + '">' + p.cantidad + '</td>' + actions + '</tr>';
+                });
+                tbody.innerHTML = rows.join('');
+            }
+
+            async function applyFilter() {
+                const url = new URL(filterUrl, window.location.origin);
+                const n = filterName.value.trim();
+                const c = filterCategoryId.value.trim();
+                if (n) url.searchParams.set('name', n);
+                if (c) url.searchParams.set('categoryId', c);
+
+                spinner.classList.remove('d-none');
+                btnApply.disabled = true;
+                try {
+                    const res = await fetch(url.toString(), {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin'
+                    });
+                    if (res.status === 401) {
+                        window.location.href = '@Url.Action("Login", "Account")?returnUrl=' + encodeURIComponent(window.location.pathname);
+                        return;
+                    }
+                    if (!res.ok) {
+                        const err = await res.json().catch(function () { return {}; });
+                        alert(err.error || ('Error ' + res.status));
+                        return;
+                    }
+                    const data = await res.json();
+                    renderRows(data);
+                    updateLowStockBanner(data);
+                } catch (e) {
+                    alert('No se pudo completar la búsqueda.');
+                } finally {
+                    spinner.classList.add('d-none');
+                    btnApply.disabled = false;
+                }
+            }
+
+            if (btnApply) btnApply.addEventListener('click', applyFilter);
+            if (btnClear) btnClear.addEventListener('click', function () {
+                filterName.value = '';
+                filterCategoryId.value = '';
+                applyFilter();
+            });
+            if (filterName) filterName.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); applyFilter(); }
+            });
+            if (filterCategoryId) filterCategoryId.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); applyFilter(); }
+            });
+        })();
+    </script>
+    @if (isAdmin)
+    {
+        <script>
+            (function () {
+                const modalEdit = document.getElementById('modalEdit');
+                if (modalEdit) {
+                    modalEdit.addEventListener('show.bs.modal', function (event) {
+                        const btn = event.relatedTarget;
+                        if (!btn || !btn.classList.contains('btn-edit')) return;
+                        document.getElementById('editId').value = btn.getAttribute('data-id') || '';
+                        document.getElementById('editNombre').value = btn.getAttribute('data-nombre') || '';
+                        document.getElementById('editDescripcion').value = btn.getAttribute('data-descripcion') || '';
+                        document.getElementById('editPrecio').value = btn.getAttribute('data-precio') || '';
+                        document.getElementById('editCantidad').value = btn.getAttribute('data-cantidad') || '';
+                        document.getElementById('editCategoriaId').value = btn.getAttribute('data-categoriaid') || '';
+                    });
+                }
+
+                const modalDelete = document.getElementById('modalDelete');
+                if (modalDelete) {
+                    modalDelete.addEventListener('show.bs.modal', function (event) {
+                        const btn = event.relatedTarget;
+                        if (!btn || !btn.classList.contains('btn-delete')) return;
+                        document.getElementById('deleteId').value = btn.getAttribute('data-id') || '';
+                        document.getElementById('deleteNombre').textContent = btn.getAttribute('data-nombre') || '';
+                    });
+                }
+
+                const createModal = document.getElementById('modalCreate');
+                if (createModal) {
+                    createModal.addEventListener('hidden.bs.modal', function () {
+                        const form = createModal.querySelector('form');
+                        if (form) form.reset();
+                    });
+                }
+            })();
+        </script>
+    }
+}
